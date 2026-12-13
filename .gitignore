@@ -1,0 +1,91 @@
+## SMTManufacture .gitignore
+## Visual Studio / VS Code / .NET (SDK-style, .NET Framework 4.8) / Installer Projects
+
+# --- Build output -----------------------------------------------------------
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+*.binlog
+
+# Installer Projects (.vdproj) write the MSI to <project>\Debug\ and <project>\Release\
+[Dd]ebug/
+[Rr]elease/
+*.msi
+*.cab
+
+# --- Visual Studio ----------------------------------------------------------
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# --- VS Code (shared launch/tasks/settings files may be committed) ----------
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# --- NuGet ------------------------------------------------------------------
+*.nupkg
+*.snupkg
+packages/
+!**/[Pp]ackages/build/
+project.lock.json
+project.fragment.lock.json
+
+# --- Tests and coverage -----------------------------------------------------
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# --- Tools / misc -----------------------------------------------------------
+_ReSharper*/
+*.DotSettings.user
+.idea/
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Environment variables and secrets -------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.secrets
+secrets.json
+appsettings.*.json
+!appsettings.json
+!appsettings.Development.json
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.envrc
+
+# --- Node.js --------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+
+
+# --- .NET SDK / CLI --------------------------------------------------------
+artifacts/
+*.deps.json
+*.runtimeconfig.json
+
+# --- Visual Studio generated files ----------------------------------------
+*.generated.cs
