@@ -1,0 +1,53 @@
+# SMTManufacture - .NET 10 CI Pipeline
+
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  name: 'Laptop'
+
+variables:
+  buildConfiguration: 'Release'
+  solution: 'CodingChallenge.slnx'
+
+steps:
+
+# 1. Install .NET 10 SDK
+- task: UseDotNet@2
+  displayName: 'Install .NET 10 SDK'
+  inputs:
+    packageType: 'sdk'
+    version: '10.x'
+
+# 2. Display SDK information
+- script: dotnet --info
+  displayName: 'Display .NET SDK information'
+
+# 3. Restore NuGet dependencies
+- script: dotnet restore $(solution)
+  displayName: 'Restore NuGet packages'
+
+# 4. Build solution
+- script: dotnet build $(solution) --configuration $(buildConfiguration) --no-restore
+  displayName: 'Build solution'
+
+# 5. Run NUnit tests
+- script: >
+    dotnet test $(solution)
+    --configuration $(buildConfiguration)
+    --no-build
+    --logger "trx;LogFileName=test-results.trx"
+    --results-directory $(Agent.TempDirectory)
+  displayName: 'Run automated tests'
+
+# 6. Publish test results
+- task: PublishTestResults@2
+  displayName: 'Publish test results'
+  condition: succeededOrFailed()
+  inputs:
+    testResultsFormat: 'VSTest'
+    testResultsFiles: '*.trx'
+    searchFolder: '$(Agent.TempDirectory)'
+    failTaskOnFailedTests: true
