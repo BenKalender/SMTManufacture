@@ -97,4 +97,26 @@ public class BoardServiceTests
         Assert.That(result, Has.Count.EqualTo(1));
         Assert.That(result[0].Name, Is.EqualTo("Sensor Board"));
     }
+
+    [Test]
+    public async Task DeleteAsync_DoesNotDeleteBoard_WhenBoardHasActiveOrder()
+    {
+        // Arrange: board 2 is part of an active order
+        var activeOrder = new Order { Id = 1, Name = "Order 1", Status = OrderStatus.Active };
+        var board = new Board
+        {
+            Id = 2,
+            Name = "Board 2",
+            OrderBoards = new List<OrderBoard> { new OrderBoard { OrderId = 1, BoardId = 2, Order = activeOrder } }
+        };
+        _boardManager.Setup(m => m.GetByIdAsync(2)).ReturnsAsync(board);
+        _boardManager.Setup(m => m.DeleteAsync(2)).ReturnsAsync(true);
+
+        // Act
+        var deleted = await _sut.DeleteAsync(2);
+
+        // Assert
+        Assert.That(deleted, Is.False);
+        _boardManager.Verify(m => m.DeleteAsync(It.IsAny<int>()), Times.Never);
+    }
 }

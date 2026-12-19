@@ -1,5 +1,12 @@
 # SMTManufacture - .NET 10 CI Pipeline
 
+# Set when starting a run manually. Runs started by a push use the default.
+parameters:
+  - name: allowTestFailures
+    displayName: 'Allow test failures'
+    type: boolean
+    default: false
+
 # Trunk-based development: every push is built, on main and on short-lived branches
 trigger:
   branches:
@@ -45,6 +52,7 @@ steps:
     --logger "trx;LogFileName=test-results.trx"
     --results-directory $(Agent.TempDirectory)
   displayName: 'Run automated tests'
+  continueOnError: ${{ parameters.allowTestFailures }}
 
 # 6. Publish test results
 - task: PublishTestResults@2
@@ -54,7 +62,7 @@ steps:
     testResultsFormat: 'VSTest'
     testResultsFiles: '*.trx'
     searchFolder: '$(Agent.TempDirectory)'
-    failTaskOnFailedTests: true
+    failTaskOnFailedTests: ${{ not(parameters.allowTestFailures) }}
 
 # 7. Generate SBOM (CycloneDX) for the shipped projects, without test projects
 - script: >
