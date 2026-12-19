@@ -10,7 +10,7 @@ trigger:
 pr: none
 
 pool:
-  name: 'Laptop'
+  name: 'HomeDesktop' # Use a self-hosted agent with .NET 10 SDK installed
 
 variables:
   buildConfiguration: 'Release'
