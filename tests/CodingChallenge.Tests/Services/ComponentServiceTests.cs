@@ -1,3 +1,4 @@
+using CodingChallenge.Api.Domain;
 using CodingChallenge.Api.Domain.Entities;
 using CodingChallenge.Api.Managers;
 using CodingChallenge.Api.Services;
@@ -92,20 +93,22 @@ public class ComponentServiceTests
     {
         // Arrange
         const int componentCount = 50_000;
-        var components = Enumerable.Range(1, componentCount)
+        const int pageSize = 50;
+        var components = Enumerable.Range(1, pageSize)
             .Select(i => new Component { Id = i, Name = $"Component {i}", Description = "Performance test", Quantity = 1 })
             .ToList();
-        _componentManager.Setup(m => m.GetAllAsync()).ReturnsAsync(components);
+        _componentManager.Setup(m => m.GetAllAsync(1, pageSize)).ReturnsAsync(new PagedResult<Component>(components, 1, pageSize, componentCount));
 
         // Act
         var stopwatch = Stopwatch.StartNew();
-        var result = await _sut.GetAllAsync();
+        var result = await _sut.GetAllAsync(1, pageSize);
         stopwatch.Stop();
 
-        Console.WriteLine($"Retrieved {result.Count} components in {stopwatch.ElapsedMilliseconds} ms");
+        Console.WriteLine($"Retrieved {result.Items.Count} of {result.TotalCount} components in {stopwatch.ElapsedMilliseconds} ms");
 
         // Assert
-        Assert.That(result, Has.Count.EqualTo(componentCount));
+        Assert.That(result.Items, Has.Count.EqualTo(pageSize));
+        Assert.That(result.TotalCount, Is.EqualTo(componentCount));
         Assert.That(
             stopwatch.ElapsedMilliseconds,
             Is.LessThan(1),
