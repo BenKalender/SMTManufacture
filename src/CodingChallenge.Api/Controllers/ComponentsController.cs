@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using CodingChallenge.Api.Domain;
 using CodingChallenge.Api.Services;
 using CodingChallenge.Api.Services.Dtos;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +10,10 @@ namespace CodingChallenge.Api.Controllers;
 [Route("api/components")]
 public class ComponentsController : ControllerBase
 {
+    private const int DefaultPageSize = 50;
+    private const int MaxPageSize = 200;
+    private const int MaxPage = 1_000_000;
+
     private readonly IComponentService _componentService;
 
     public ComponentsController(IComponentService componentService)
@@ -15,12 +21,16 @@ public class ComponentsController : ControllerBase
         _componentService = componentService;
     }
 
+    /// <summary>Returns one page of Components. Invalid page or pageSize values are rejected with 400.</summary>
     [HttpGet]
-    public async Task<ActionResult<List<ComponentDto>>> GetAll([FromQuery] string? search)
+    public async Task<ActionResult<PagedResult<ComponentDto>>> GetAll(
+        [FromQuery] string? search,
+        [FromQuery, Range(1, MaxPage)] int page = 1,
+        [FromQuery, Range(1, MaxPageSize)] int pageSize = DefaultPageSize)
     {
         var components = string.IsNullOrWhiteSpace(search)
-            ? await _componentService.GetAllAsync()
-            : await _componentService.SearchAsync(search);
+            ? await _componentService.GetAllAsync(page, pageSize)
+            : await _componentService.SearchAsync(search, page, pageSize);
 
         return Ok(components);
     }

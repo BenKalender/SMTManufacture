@@ -1,0 +1,19 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build-api",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/src/CodingChallenge.Api/CodingChallenge.Api.csproj"],
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "build-web",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/src/CodingChallenge.Web/CodingChallenge.Web.csproj"],
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

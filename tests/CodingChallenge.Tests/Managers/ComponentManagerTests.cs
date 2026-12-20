@@ -65,8 +65,37 @@ public class ComponentManagerTests
             new Component { Name = "C2", Quantity = 1 });
         await _context.SaveChangesAsync();
 
-        var result = await _sut.SearchAsync(null);
+        var result = await _sut.SearchAsync(null, page: 1, pageSize: 10);
 
-        Assert.That(result, Has.Count.EqualTo(2));
+        Assert.That(result.Items, Has.Count.EqualTo(2));
+    }
+
+    [TestCase(1, new[] { "C1", "C2" })]
+    [TestCase(3, new[] { "C5" })]
+    [TestCase(4, new string[0])]
+    public async Task GetAllAsync_ReturnsRequestedPageAndTotalCount(int page, string[] expectedNames)
+    {
+        _context.Components.AddRange(Enumerable.Range(1, 5).Select(i => new Component { Name = $"C{i}", Quantity = 1 }));
+        await _context.SaveChangesAsync();
+
+        var result = await _sut.GetAllAsync(page, pageSize: 2);
+
+        Assert.That(result.Items.Select(c => c.Name), Is.EqualTo(expectedNames));
+        Assert.That(result.TotalCount, Is.EqualTo(5));
+    }
+
+    [Test]
+    public async Task SearchAsync_PagesOnlyMatchingComponents()
+    {
+        _context.Components.AddRange(
+            new Component { Name = "Resistor 1", Quantity = 1 },
+            new Component { Name = "Capacitor", Quantity = 1 },
+            new Component { Name = "Resistor 2", Quantity = 1 });
+        await _context.SaveChangesAsync();
+
+        var result = await _sut.SearchAsync("Resistor", page: 2, pageSize: 1);
+
+        Assert.That(result.Items.Select(c => c.Name), Is.EqualTo(new[] { "Resistor 2" }));
+        Assert.That(result.TotalCount, Is.EqualTo(2));
     }
 }

@@ -1,3 +1,4 @@
+using CodingChallenge.Api.Domain;
 using CodingChallenge.Api.Domain.Entities;
 using CodingChallenge.Api.Managers;
 using CodingChallenge.Api.Services.Dtos;
@@ -7,9 +8,9 @@ namespace CodingChallenge.Api.Services;
 
 public interface IComponentService
 {
-    Task<List<ComponentDto>> GetAllAsync();
+    Task<PagedResult<ComponentDto>> GetAllAsync(int page, int pageSize);
     Task<ComponentDto?> GetByIdAsync(int id);
-    Task<List<ComponentDto>> SearchAsync(string? term);
+    Task<PagedResult<ComponentDto>> SearchAsync(string? term, int page, int pageSize);
     Task<ComponentDto> CreateAsync(ComponentCreateDto dto);
     Task<ComponentDto?> UpdateAsync(int id, ComponentUpdateDto dto);
     Task<bool> DeleteAsync(int id);
@@ -26,10 +27,9 @@ public class ComponentService : IComponentService
         _logger = logger;
     }
 
-    public async Task<List<ComponentDto>> GetAllAsync()
+    public async Task<PagedResult<ComponentDto>> GetAllAsync(int page, int pageSize)
     {
-        var components = await _componentManager.GetAllAsync();
-        return components.Select(c => ToDto(c, new List<BoardSummaryDto>())).ToList();
+        return ToDtoPage(await _componentManager.GetAllAsync(page, pageSize));
     }
 
     public async Task<ComponentDto?> GetByIdAsync(int id)
@@ -38,10 +38,9 @@ public class ComponentService : IComponentService
         return component is null ? null : ToDto(component, MapBoards(component));
     }
 
-    public async Task<List<ComponentDto>> SearchAsync(string? term)
+    public async Task<PagedResult<ComponentDto>> SearchAsync(string? term, int page, int pageSize)
     {
-        var components = await _componentManager.SearchAsync(term);
-        return components.Select(c => ToDto(c, new List<BoardSummaryDto>())).ToList();
+        return ToDtoPage(await _componentManager.SearchAsync(term, page, pageSize));
     }
 
     public async Task<ComponentDto> CreateAsync(ComponentCreateDto dto)
@@ -88,6 +87,12 @@ public class ComponentService : IComponentService
         }
 
         return deleted;
+    }
+
+    private static PagedResult<ComponentDto> ToDtoPage(PagedResult<Component> components)
+    {
+        var items = components.Items.Select(c => ToDto(c, new List<BoardSummaryDto>())).ToList();
+        return new PagedResult<ComponentDto>(items, components.Page, components.PageSize, components.TotalCount);
     }
 
     private static List<BoardSummaryDto> MapBoards(Component component)

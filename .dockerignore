@@ -1,0 +1,14 @@
+# Keeps local files out of the Docker build, above all secrets and local databases
+.git
+.vs
+.vscode
+docs
+tests
+**/bin
+**/obj
+**/logs
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.env
+**/.env.*

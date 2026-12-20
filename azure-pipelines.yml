@@ -1,12 +1,23 @@
 # SMTManufacture - .NET 10 CI Pipeline
 
+# Set when starting a run manually. Runs started by a push use the default.
+parameters:
+  - name: allowTestFailures
+    displayName: 'Allow test failures'
+    type: boolean
+    default: false
+
+# Trunk-based development: every push is built, on main and on short-lived branches
 trigger:
   branches:
     include:
-      - main
+      - '*'
+
+# Branch pushes are already built, so PRs would only build the same code twice
+pr: none
 
 pool:
-  name: 'Laptop'
+  name: 'HomeDesktop' # Self-hosted agent. Docker must be running with Linux containers
 
 variables:
   buildConfiguration: 'Release'
@@ -14,26 +25,47 @@ variables:
 
 steps:
 
-# 1. Install .NET 10 SDK
+# 1. Check out the full history and scan it for secrets (gitleaks).
+#    A secret that was deleted later is still in the older commits
+- checkout: self
+  fetchDepth: 0
+
+- script: >
+    docker run --rm
+    -v "$(Build.SourcesDirectory):/repo:ro"
+    ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    git /repo --redact --no-banner
+  displayName: 'Scan for secrets'
+
+# 2. Install .NET 10 SDK
 - task: UseDotNet@2
   displayName: 'Install .NET 10 SDK'
   inputs:
     packageType: 'sdk'
     version: '10.x'
 
-# 2. Display SDK information
+# 3. Display SDK information
 - script: dotnet --info
   displayName: 'Display .NET SDK information'
 
-# 3. Restore NuGet dependencies
-- script: dotnet restore $(solution)
+# 4. Restore NuGet dependencies.
+#    SCA: packages with a known high (NU1903) or critical (NU1904) vulnerability fail the run
+- script: dotnet restore $(solution) "-warnaserror:NU1903;NU1904"
   displayName: 'Restore NuGet packages'
 
-# 4. Build solution
-- script: dotnet build $(solution) --configuration $(buildConfiguration) --no-restore
+# 5. Build solution.
+#    SAST: turns on all Roslyn security rules. Every build warning fails the run.
+#    --no-incremental is needed: the agent keeps old build output, and skipped projects are not checked
+- script: >
+    dotnet build $(solution)
+    --configuration $(buildConfiguration)
+    --no-restore
+    --no-incremental
+    -p:AnalysisModeSecurity=All
+    -warnaserror
   displayName: 'Build solution'
 
-# 5. Run NUnit tests
+# 6. Run NUnit tests
 - script: >
     dotnet test $(solution)
     --configuration $(buildConfiguration)
@@ -41,8 +73,9 @@ steps:
     --logger "trx;LogFileName=test-results.trx"
     --results-directory $(Agent.TempDirectory)
   displayName: 'Run automated tests'
+  continueOnError: ${{ parameters.allowTestFailures }}
 
-# 6. Publish test results
+# 7. Publish test results
 - task: PublishTestResults@2
   displayName: 'Publish test results'
   condition: succeededOrFailed()
@@ -50,4 +83,29 @@ steps:
     testResultsFormat: 'VSTest'
     testResultsFiles: '*.trx'
     searchFolder: '$(Agent.TempDirectory)'
-    failTaskOnFailedTests: true
+    failTaskOnFailedTests: ${{ not(parameters.allowTestFailures) }}
+
+# 8. Build Docker images. They stay on the agent and are tagged with the build number
+- script: docker build --file src/CodingChallenge.Api/Dockerfile --tag smtmanufacture-api:$(Build.BuildNumber) .
+  displayName: 'Build API Docker image'
+
+- script: docker build --file src/CodingChallenge.Web/Dockerfile --tag smtmanufacture-web:$(Build.BuildNumber) .
+  displayName: 'Build Web Docker image'
+
+# 9. Generate SBOM (CycloneDX) for the shipped projects, without test projects
+- script: >
+    dotnet tool exec CycloneDX@6.3.2 --yes --
+    $(solution)
+    --output "$(Build.ArtifactStagingDirectory)/sbom"
+    --filename sbom.json
+    --output-format Json
+    --exclude-test-projects
+    --disable-package-restore
+    --set-name SMTManufacture
+    --set-version $(Build.BuildNumber)
+  displayName: 'Generate SBOM'
+
+# 10. Publish SBOM as a downloadable artifact
+- publish: '$(Build.ArtifactStagingDirectory)/sbom'
+  artifact: sbom
+  displayName: 'Publish SBOM'

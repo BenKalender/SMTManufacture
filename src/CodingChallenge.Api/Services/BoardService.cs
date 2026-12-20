@@ -12,7 +12,9 @@ public interface IBoardService
     Task<List<BoardDto>> SearchAsync(string? term);
     Task<BoardDto> CreateAsync(BoardCreateDto dto);
     Task<BoardDto?> UpdateAsync(int id, BoardUpdateDto dto);
-    Task<bool> DeleteAsync(int id);
+
+    /// <summary>Deletes the Board, unless an active Order includes it.</summary>
+    Task<BoardDeleteResult> DeleteAsync(int id);                                                                
 }
 
 public class BoardService : IBoardService
@@ -96,15 +98,28 @@ public class BoardService : IBoardService
         return ToDto(reloaded!, components);
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task<BoardDeleteResult> DeleteAsync(int id)
     {
-        var deleted = await _boardManager.DeleteAsync(id);
-        if (deleted)
+        var board = await _boardManager.GetByIdAsync(id);
+        if (board is null)
         {
-            _logger.LogInformation("Deleted board {BoardId}", id);
+            return BoardDeleteResult.NotFound;
         }
 
-        return deleted;
+        if (board.OrderBoards.Any(ob => ob.Order.Status == OrderStatus.Active))
+        {
+            _logger.LogWarning("Board {BoardId} was not deleted because an active order includes it", id);
+            return BoardDeleteResult.HasActiveOrders;
+        }
+
+        var deleted = await _boardManager.DeleteAsync(id);
+        if (!deleted)
+        {
+            return BoardDeleteResult.NotFound;
+        }
+
+        _logger.LogInformation("Deleted board {BoardId}", id);
+        return BoardDeleteResult.Deleted;
     }
 
     private static BoardDto ToDto(Board board, List<Component> components)

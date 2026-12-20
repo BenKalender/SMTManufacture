@@ -1,4 +1,5 @@
 using CodingChallenge.Api.Data;
+using CodingChallenge.Api.Domain;
 using CodingChallenge.Api.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,9 +7,12 @@ namespace CodingChallenge.Api.Managers;
 
 public interface IComponentManager
 {
-    Task<List<Component>> GetAllAsync();
+    /// <summary>Returns one page of all Components. Pages start at 1.</summary>
+    Task<PagedResult<Component>> GetAllAsync(int page, int pageSize);
     Task<Component?> GetByIdAsync(int id);
-    Task<List<Component>> SearchAsync(string? term);
+
+    /// <summary>Returns one page of the Components whose name or description contains the term. Pages start at 1.</summary>
+    Task<PagedResult<Component>> SearchAsync(string? term, int page, int pageSize);
     Task<Component> AddAsync(Component component);
     Task<Component?> UpdateAsync(Component component);
     Task<bool> DeleteAsync(int id);
@@ -26,9 +30,9 @@ public class ComponentManager : IComponentManager
         _context = context;
     }
 
-    public async Task<List<Component>> GetAllAsync()
+    public async Task<PagedResult<Component>> GetAllAsync(int page, int pageSize)
     {
-        return await _context.Components.AsNoTracking().ToListAsync();
+        return await ToPageAsync(_context.Components.AsNoTracking(), page, pageSize);
     }
 
     public async Task<Component?> GetByIdAsync(int id)
@@ -39,7 +43,7 @@ public class ComponentManager : IComponentManager
             .FirstOrDefaultAsync(c => c.Id == id);
     }
 
-    public async Task<List<Component>> SearchAsync(string? term)
+    public async Task<PagedResult<Component>> SearchAsync(string? term, int page, int pageSize)
     {
         var query = _context.Components.AsNoTracking();
 
@@ -48,7 +52,7 @@ public class ComponentManager : IComponentManager
             query = query.Where(c => c.Name.Contains(term) || (c.Description != null && c.Description.Contains(term)));
         }
 
-        return await query.ToListAsync();
+        return await ToPageAsync(query, page, pageSize);
     }
 
     public async Task<Component> AddAsync(Component component)
@@ -97,5 +101,19 @@ public class ComponentManager : IComponentManager
         return allComponents
             .Where(c => c.BoardComponents.Any(bc => bc.BoardId == boardId))
             .ToList();
+    }
+
+    private static async Task<PagedResult<Component>> ToPageAsync(IQueryable<Component> query, int page, int pageSize)
+    {
+        var totalCount = await query.CountAsync();
+
+        // A fixed order is required, otherwise rows could repeat or be missing between pages.
+        var items = await query
+            .OrderBy(c => c.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return new PagedResult<Component>(items, page, pageSize, totalCount);
     }
 }

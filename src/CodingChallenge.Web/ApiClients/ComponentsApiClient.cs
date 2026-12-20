@@ -12,10 +12,13 @@ public class ComponentsApiClient
         _httpClient = httpClient;
     }
 
-    public async Task<List<ComponentDto>> GetAllAsync(string? search = null)
+    /// <summary>Loads one page. If the page no longer exists, for example after a delete, the last page is returned.</summary>
+    public async Task<PagedResult<ComponentDto>> GetPageAsync(int page, int pageSize, string? search = null)
     {
-        var url = string.IsNullOrWhiteSpace(search) ? "api/components" : $"api/components?search={Uri.EscapeDataString(search)}";
-        return await _httpClient.GetFromJsonAsync<List<ComponentDto>>(url) ?? new();
+        var result = await RequestPageAsync(page, pageSize, search);
+        return result.Page > result.TotalPages
+            ? await RequestPageAsync(result.TotalPages, pageSize, search)
+            : result;
     }
 
     public async Task<ComponentDto?> GetByIdAsync(int id)
@@ -42,5 +45,16 @@ public class ComponentsApiClient
     {
         var response = await _httpClient.DeleteAsync($"api/components/{id}");
         return response.IsSuccessStatusCode;
+    }
+
+    private async Task<PagedResult<ComponentDto>> RequestPageAsync(int page, int pageSize, string? search)
+    {
+        var url = $"api/components?page={page}&pageSize={pageSize}";
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            url += $"&search={Uri.EscapeDataString(search)}";
+        }
+
+        return await _httpClient.GetFromJsonAsync<PagedResult<ComponentDto>>(url) ?? new(new(), 1, pageSize, 0);
     }
 }

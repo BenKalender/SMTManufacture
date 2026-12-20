@@ -1,0 +1,16 @@
+<div class="d-flex gap-2 mb-3">
+    <button type="button" class="btn btn-sm btn-secondary" disabled="@(Page <= 1)" @onclick="() => PageChanged.InvokeAsync(1)">First</button>
+    <button type="button" class="btn btn-sm btn-secondary" disabled="@(Page <= 1)" @onclick="() => PageChanged.InvokeAsync(Page - 1)">Previous</button>
+    <span>Page @Page of @TotalPages (@TotalCount components)</span>
+    <button type="button" class="btn btn-sm btn-secondary" disabled="@(Page >= TotalPages)" @onclick="() => PageChanged.InvokeAsync(Page + 1)">Next</button>
+    <button type="button" class="btn btn-sm btn-secondary" disabled="@(Page >= TotalPages)" @onclick="() => PageChanged.InvokeAsync(TotalPages)">Last</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int TotalPages { get; set; }
+    [Parameter, EditorRequired] public int TotalCount { get; set; }
+
+    /// <summary>Raised with the number of the page to load.</summary>
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+}

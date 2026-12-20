@@ -80,16 +80,19 @@ else
                 <InputNumber class="form-control" @bind-Value="_editModel.Width" />
             </div>
             <div class="mb-2">
-                <label>Components</label>
-                @foreach (var component in _availableComponents)
+                <label>Components (@_editModel.ComponentIds.Count selected)</label>
+                @* form="none" detaches the search box from the form, so Enter does not save the board. *@
+                <input class="form-control" form="none" placeholder="Search components..." @bind="_componentSearchTerm" @bind:event="oninput" @onkeyup="OnComponentSearchKeyUp" />
+                @foreach (var component in _components.Items)
                 {
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox"
+                        <input class="form-check-input" type="checkbox" @key="component.Id"
                                checked="@_editModel.ComponentIds.Contains(component.Id)"
                                @onchange="e => ToggleComponent(component.Id, (bool)e.Value!)" />
                         <label class="form-check-label">@component.Name</label>
                     </div>
                 }
+                <Pager Page="_components.Page" TotalPages="_components.TotalPages" TotalCount="_components.TotalCount" PageChanged="LoadComponents" />
             </div>
             <button type="submit" class="btn btn-primary">Save</button>
             <button type="button" class="btn btn-link" @onclick="CancelEdit">Cancel</button>
@@ -98,9 +101,13 @@ else
 }
 
 @code {
+    private const int ComponentPageSize = 20;
+
     private List<BoardDto>? _boards;
-    private List<ComponentSummaryDto> _availableComponents = new();
+    private PagedResult<ComponentDto> _components = new(new(), 1, ComponentPageSize, 0);
     private string _searchTerm = string.Empty;
+    private string _componentSearchTerm = string.Empty;
+    private string _loadedComponentSearchTerm = string.Empty;
     private string? _errorMessage;
     private string? _infoMessage;
     private bool _seeding;
@@ -110,8 +117,21 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadBoards();
-        var components = await ComponentsApi.GetAllAsync();
-        _availableComponents = components.Select(c => new ComponentSummaryDto(c.Id, c.Name, c.Quantity)).ToList();
+        await LoadComponents(1);
+    }
+
+    private async Task LoadComponents(int page)
+    {
+        _loadedComponentSearchTerm = _componentSearchTerm;
+        _components = await ComponentsApi.GetPageAsync(page, ComponentPageSize, _componentSearchTerm);
+    }
+
+    private async Task OnComponentSearchKeyUp(KeyboardEventArgs e)
+    {
+        if (_componentSearchTerm != _loadedComponentSearchTerm)
+        {
+            await LoadComponents(1);
+        }
     }
 
     private async Task LoadBoards()

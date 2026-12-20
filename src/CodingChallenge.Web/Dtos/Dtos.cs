@@ -1,5 +1,11 @@
 namespace CodingChallenge.Web.Dtos;
 
+public record PagedResult<T>(List<T> Items, int Page, int PageSize, int TotalCount)
+{
+    /// <summary>At least 1, so an empty result still has a first page.</summary>
+    public int TotalPages => Math.Max(1, (TotalCount + PageSize - 1) / PageSize);
+}
+
 public record BoardSummaryDto(int Id, string Name, double Length, double Width);
 
 public record OrderSummaryDto(int Id, string Name, string Status);

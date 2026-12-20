@@ -31,7 +31,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var component in _components)
+            @foreach (var component in _components.Items)
             {
                 <tr>
                     <td>@component.Name</td>
@@ -45,6 +45,8 @@ else
             }
         </tbody>
     </table>
+
+    <Pager Page="_components.Page" TotalPages="_components.TotalPages" TotalCount="_components.TotalCount" PageChanged="LoadComponents" />
 }
 
 @if (_editModel is not null)
@@ -71,25 +73,33 @@ else
 }
 
 @code {
-    private List<ComponentDto>? _components;
+    private const int PageSize = 50;
+
+    private PagedResult<ComponentDto>? _components;
     private string _searchTerm = string.Empty;
+    private string _loadedSearchTerm = string.Empty;
     private string? _errorMessage;
     private int? _editingId;
     private ComponentEditModel? _editModel;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadComponents();
+        await LoadComponents(1);
     }
 
-    private async Task LoadComponents()
+    private async Task LoadComponents(int page)
     {
-        _components = await ComponentsApi.GetAllAsync(_searchTerm);
+        _loadedSearchTerm = _searchTerm;
+        _components = await ComponentsApi.GetPageAsync(page, PageSize, _searchTerm);
     }
 
     private async Task OnSearchKeyUp(KeyboardEventArgs e)
     {
-        await LoadComponents();
+        // Keys that do not change the text, such as arrow keys, must not jump back to page 1.
+        if (_searchTerm != _loadedSearchTerm)
+        {
+            await LoadComponents(1);
+        }
     }
 
     private void ShowCreateForm()
@@ -124,9 +134,14 @@ else
             return;
         }
 
+        var page = _components?.Page ?? 1;
+
         if (_editingId is null)
         {
             await ComponentsApi.CreateAsync(new ComponentCreateDto(_editModel.Name, _editModel.Description, _editModel.Quantity));
+
+            // New components are last in the list, so show the last page.
+            page = (_components?.TotalPages ?? 1) + 1;
         }
         else
         {
@@ -134,7 +149,7 @@ else
         }
 
         CancelEdit();
-        await LoadComponents();
+        await LoadComponents(page);
     }
 
     private async Task Delete(int id)
@@ -146,7 +161,7 @@ else
             _errorMessage = "Could not delete the component.";
         }
 
-        await LoadComponents();
+        await LoadComponents(_components?.Page ?? 1);
     }
 
     private class ComponentEditModel
