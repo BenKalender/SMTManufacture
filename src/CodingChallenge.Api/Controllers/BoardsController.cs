@@ -46,11 +46,16 @@ public class BoardsController : ControllerBase
         var updated = await _boardService.UpdateAsync(id, dto);
         return updated is null ? NotFound() : Ok(updated);
     }
-
+ 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var deleted = await _boardService.DeleteAsync(id);
-        return deleted ? NoContent() : NotFound();
+        var result = await _boardService.DeleteAsync(id);
+        return result switch
+        {
+            BoardDeleteResult.Deleted => NoContent(),
+            BoardDeleteResult.HasActiveOrders => Conflict("This board cannot be deleted because an active order includes it."),
+            _ => NotFound()
+        };
     }
 }

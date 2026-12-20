@@ -116,7 +116,8 @@ public class BoardServiceTests
         var deleted = await _sut.DeleteAsync(2);
 
         // Assert
-        Assert.That(deleted, Is.False);
+        //Assert.That(deleted, Is.False);
+        Assert.That(deleted, Is.EqualTo(BoardDeleteResult.HasActiveOrders));
         _boardManager.Verify(m => m.DeleteAsync(It.IsAny<int>()), Times.Never);
     }
 }
