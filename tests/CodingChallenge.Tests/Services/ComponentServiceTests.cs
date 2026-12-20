@@ -3,6 +3,7 @@ using CodingChallenge.Api.Managers;
 using CodingChallenge.Api.Services;
 using CodingChallenge.Api.Services.Dtos;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using Moq;
 
 namespace CodingChallenge.Tests.Services;
@@ -83,5 +84,31 @@ public class ComponentServiceTests
         var result = await _sut.DeleteAsync(1);
 
         Assert.That(result, Is.True);
+    }
+
+    [Test]
+    [Category("Performance")]
+    public async Task GetAllComponents_ShouldCompleteWithinTwoSeconds()
+    {
+        // Arrange
+        const int componentCount = 50_000;
+        var components = Enumerable.Range(1, componentCount)
+            .Select(i => new Component { Id = i, Name = $"Component {i}", Description = "Performance test", Quantity = 1 })
+            .ToList();
+        _componentManager.Setup(m => m.GetAllAsync()).ReturnsAsync(components);
+
+        // Act
+        var stopwatch = Stopwatch.StartNew();
+        var result = await _sut.GetAllAsync();
+        stopwatch.Stop();
+
+        Console.WriteLine($"Retrieved {result.Count} components in {stopwatch.ElapsedMilliseconds} ms");
+
+        // Assert
+        Assert.That(result, Has.Count.EqualTo(componentCount));
+        Assert.That(
+            stopwatch.ElapsedMilliseconds,
+            Is.LessThan(1),
+            $"Performance threshold exceeded: {stopwatch.ElapsedMilliseconds} ms");
     }
 }
