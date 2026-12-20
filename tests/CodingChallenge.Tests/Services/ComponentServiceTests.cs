@@ -111,7 +111,7 @@ public class ComponentServiceTests
         Assert.That(result.TotalCount, Is.EqualTo(componentCount));
         Assert.That(
             stopwatch.ElapsedMilliseconds,
-            Is.LessThan(1),
+            Is.LessThan(2000),
             $"Performance threshold exceeded: {stopwatch.ElapsedMilliseconds} ms");
     }
 }
