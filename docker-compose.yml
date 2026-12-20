@@ -1,0 +1,54 @@
+# Starts the whole application: docker compose up --build
+# Passwords and ports come from .env (copy .env.example first).
+#
+# There is no database container: SQLite runs inside the API process.
+# Its file is stored in the named volume "db-data".
+
+name: smtmanufacture
+
+services:
+  api:
+    image: smtmanufacture-api:local
+    build:
+      context: .
+      dockerfile: src/CodingChallenge.Api/Dockerfile
+    environment:
+      ConnectionStrings__Default: "Data Source=/data/codingchallenge.db"
+      # Replace the sample passwords from appsettings.json
+      Auth__Users__0__Password: "${ADMIN_PASSWORD:?Copy .env.example to .env and set ADMIN_PASSWORD}"
+      Auth__Users__1__Password: "${OPERATOR_PASSWORD:?Copy .env.example to .env and set OPERATOR_PASSWORD}"
+    volumes:
+      - db-data:/data
+    ports:
+      - "127.0.0.1:${API_PORT:-5220}:8080"
+    healthcheck:
+      # Reads one row, so "healthy" also means that the database works
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8080/api/components?pageSize=1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  web:
+    image: smtmanufacture-web:local
+    build:
+      context: .
+      dockerfile: src/CodingChallenge.Web/Dockerfile
+    environment:
+      ApiBaseUrl: "http://api:8080"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5009}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8080/login"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+volumes:
+  db-data:

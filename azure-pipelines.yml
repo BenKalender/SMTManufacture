@@ -17,7 +17,7 @@ trigger:
 pr: none
 
 pool:
-  name: 'HomeDesktop' # Use a self-hosted agent with .NET 10 SDK installed
+  name: 'HomeDesktop' # Self-hosted agent. Docker must be running with Linux containers
 
 variables:
   buildConfiguration: 'Release'
@@ -64,7 +64,14 @@ steps:
     searchFolder: '$(Agent.TempDirectory)'
     failTaskOnFailedTests: ${{ not(parameters.allowTestFailures) }}
 
-# 7. Generate SBOM (CycloneDX) for the shipped projects, without test projects
+# 7. Build Docker images. They stay on the agent and are tagged with the build number
+- script: docker build --file src/CodingChallenge.Api/Dockerfile --tag smtmanufacture-api:$(Build.BuildNumber) .
+  displayName: 'Build API Docker image'
+
+- script: docker build --file src/CodingChallenge.Web/Dockerfile --tag smtmanufacture-web:$(Build.BuildNumber) .
+  displayName: 'Build Web Docker image'
+
+# 8. Generate SBOM (CycloneDX) for the shipped projects, without test projects
 - script: >
     dotnet tool exec CycloneDX@6.3.2 --yes --
     $(solution)
@@ -77,7 +84,7 @@ steps:
     --set-version $(Build.BuildNumber)
   displayName: 'Generate SBOM'
 
-# 8. Publish SBOM as a downloadable artifact
+# 9. Publish SBOM as a downloadable artifact
 - publish: '$(Build.ArtifactStagingDirectory)/sbom'
   artifact: sbom
   displayName: 'Publish SBOM'
